@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  lint-typecheck-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: pnpm db:generate
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type check
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+        env:
+          JWT_SECRET: ci-test-secret-32-chars-xxxxxxxxxx
+          REDIS_URL: https://fake-redis.upstash.io
+          REDIS_TOKEN: fake-token
+          ANTHROPIC_API_KEY: fake-key
+          RESEND_API_KEY: fake-key
+          DATABASE_URL: postgresql://fake:fake@localhost:5432/fake

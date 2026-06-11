@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd /d \"%CLAUDE_PROJECT_DIR%\" && npx eslint --fix \"%CLAUDE_TOOL_INPUT_file_path%\" --quiet 2>nul & npx prettier --write \"%CLAUDE_TOOL_INPUT_file_path%\" 2>nul"
+          }
+        ]
+      }
+    ]
+  }
+}

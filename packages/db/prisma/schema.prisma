@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum Role {
+  PARENT
+  CHILD
+}
+
+enum Sender {
+  USER
+  AI
+}
+
+enum NotificationType {
+  FLAG
+  DIGEST
+}
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+model Family {
+  id        String   @id @default(cuid())
+  name      String   @default("")
+  createdAt DateTime @default(now())
+
+  users         User[]
+  messages      Message[]
+  notifications NotificationLog[]
+
+  @@map("families")
+}
+
+model User {
+  id                String   @id @default(cuid())
+  /// Nullable: child accounts use a PIN instead of an email address
+  email             String?  @unique
+  passwordHash      String
+  role              Role
+  name              String
+  familyId          String
+  /// Default 50; parent can override per child
+  dailyMessageLimit Int      @default(50)
+  createdAt         DateTime @default(now())
+
+  family   Family    @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  sessions Session[]
+  messages Message[]
+
+  @@index([familyId])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  childId    String
+  /// Denormalised from child.familyId for fast parent queries — keep in sync on write
+  familyId   String
+  content    String
+  sender     Sender
+  flagged    Boolean  @default(false)
+  flagReason String?
+  createdAt  DateTime @default(now())
+
+  child         User              @relation(fields: [childId], references: [id], onDelete: Cascade)
+  family        Family            @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  notifications NotificationLog[]
+
+  @@index([familyId, createdAt])
+  @@index([childId, createdAt])
+  @@index([familyId, flagged])
+  @@map("messages")
+}
+
+model NotificationLog {
+  id        String           @id @default(cuid())
+  familyId  String
+  messageId String?
+  type      NotificationType
+  sentAt    DateTime         @default(now())
+
+  family  Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  message Message? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([familyId, sentAt])
+  @@map("notification_logs")
+}
